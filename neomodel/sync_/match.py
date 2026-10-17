@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import inspect
 import re
 import string
@@ -1701,12 +1702,29 @@ class NodeSet(BaseSet[T]):
         """Alias of __len__ to provide Django QuerySet-like .count() method."""
         return len(self)
 
-    def _clone(self) -> NodeSet:
-        """Clone the NodeSet to provide Django QuerySet-like `._clone()`."""
-        return NodeSet(source=self.source)
+    def _clone(self) -> Self:
+        """A copy carrying this set's query state — the filters, the ordering,
+        skip and limit, the traversals and annotations — as Django's
+        ``QuerySet._clone()`` does, so evaluating or narrowing the copy never
+        touches this set.
+        """
+        clone = self.__class__(source=self.source)
+        for name, value in vars(self).items():
+            if isinstance(value, Traversal) and value.source is self:
+                continue  # the clone's own traversals, installed by its __init__
+            if isinstance(value, QBase):
+                value = copy.deepcopy(value)
+            elif isinstance(value, (list, dict)):
+                value = value.copy()
+            setattr(clone, name, value)
+        return clone
 
-    def none(self) -> NodeSet:
-        """Return an empty NodeSet to provide Django QuerySet-like .none() method."""
+    def none(self) -> EmptyNodeSet[T]:
+        """An empty set over this set's source, as Django's ``QuerySet.none()``:
+        it evaluates to nothing — no node, no row, a count of zero — and runs
+        no query.
+        """
+        return EmptyNodeSet(source=self.source)
 
     def _get(
         self, limit: int | None = None, lazy: bool = False, **kwargs: dict[str, Any]
@@ -2120,6 +2138,46 @@ class NodeSet(BaseSet[T]):
             {"vars": vars, "distinct": distinct, "ordering": ordering}
         )
         return self
+
+
+class EmptyNodeSet(NodeSet[T]):
+    """What :meth:`NodeSet.none` returns — a set over the same source that
+    evaluates to nothing without running a query, as Django's ``EmptyQuerySet``:
+    no node, no row, a count of zero, ``get`` raising ``DoesNotExist``.
+    Narrowing it (``filter``, ``exclude``, ``order_by``, slicing) keeps it
+    empty, as does ``_clone``.
+    """
+
+    def all(self, lazy: bool = False) -> list[T]:
+        return []
+
+    def __iter__(self) -> Iterator[T]:
+        return iter(())
+
+    def __len__(self) -> int:
+        return 0
+
+    def __bool__(self) -> bool:
+        return False
+
+    def __contains__(self, obj: StructuredNode | Any) -> bool:
+        if not isinstance(obj, StructuredNode):
+            raise ValueError("Expecting StructuredNode instance")
+        return False
+
+    def __getitem__(self, key: int | slice) -> Self | T:
+        if isinstance(key, slice):
+            return self
+        raise IndexError("list index out of range")
+
+    def _get(
+        self, limit: int | None = None, lazy: bool = False, **kwargs: dict[str, Any]
+    ) -> list[T]:
+        self.filter(**kwargs)
+        return []
+
+    def resolve_subgraph(self) -> list:
+        return []
 
 
 class Traversal(BaseSet[StructuredNode]):

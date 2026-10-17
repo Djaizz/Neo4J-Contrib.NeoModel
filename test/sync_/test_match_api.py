@@ -23,6 +23,7 @@ from neomodel._async_compat.util import Util
 from neomodel.exceptions import MultipleNodesReturned, RelationshipClassNotDefined
 from neomodel.sync_.match import (
     Collect,
+    EmptyNodeSet,
     Last,
     NodeNameResolver,
     NodeSet,
@@ -1460,3 +1461,63 @@ def test_includes_filter_invalid_arguments():
         Player.nodes.filter(tags__includes_all="striker").all()
     with raises(ValueError, match=r"Value must be a list or tuple"):
         Player.nodes.filter(tags__includes_any="striker").all()
+
+
+@mark_sync_test
+def test_clone_keeps_the_query_state():
+    Coffee(name="Java", price=3).save()
+    Coffee(name="Kenco", price=5).save()
+    Coffee(name="Mocha", price=9).save()
+
+    original = Coffee.nodes.filter(price__gt=4).order_by("-price")
+    clone = original._clone()
+
+    assert clone is not original
+    assert [c.name for c in clone] == ["Mocha", "Kenco"]
+    # the clone's traversals belong to the clone, not to the set it came from
+    assert clone.suppliers.source is clone
+
+    # narrowing either set leaves the other one alone
+    clone.filter(name="Kenco")
+    original.filter(name="Mocha")
+    assert [c.name for c in clone] == ["Kenco"]
+    assert [c.name for c in original] == ["Mocha"]
+
+    # skip and limit travel with the clone
+    page = Coffee.nodes.order_by("price")[1:3]
+    assert [c.name for c in page._clone()] == ["Kenco", "Mocha"]
+
+
+@mark_sync_test
+def test_none_is_an_empty_set_that_runs_no_query(monkeypatch):
+    java = Coffee(name="Java", price=3).save()
+
+    empty = Coffee.nodes.none()
+    assert isinstance(empty, NodeSet)
+    assert isinstance(empty, EmptyNodeSet)
+    assert empty.model is Coffee
+
+    # evaluating the empty set never reaches the database
+    monkeypatch.setattr(
+        db, "cypher_query", Mock(side_effect=AssertionError("a query ran"))
+    )
+    assert empty.all() == []
+    assert list(empty) == []
+    assert len(empty) == 0
+    assert empty.count() == 0
+    assert not empty
+    assert java not in empty
+    assert empty.get_or_none(name="Java") is None
+    assert empty.first_or_none() is None
+    with raises(Coffee.DoesNotExist):
+        empty.get(name="Java")
+    with raises(Coffee.DoesNotExist):
+        empty.first()
+    with raises(IndexError):
+        empty[0]
+
+    # narrowing keeps it empty, as does cloning
+    narrowed = empty.filter(price__lt=5).exclude(name="Mocha").order_by("price")
+    assert narrowed[0:10].all() == []
+    assert empty._clone().all() == []
+    assert isinstance(empty._clone(), EmptyNodeSet)
