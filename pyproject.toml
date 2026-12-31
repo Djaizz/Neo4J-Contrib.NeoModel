@@ -24,7 +24,7 @@ classifiers = [
     "Topic :: Database",
 ]
 dependencies = [
-    "Neo4J >= 6.3",
+    "Neo4J >= 6.4",
     "typing-extensions",
 ]
 requires-python = ">=3.10"
