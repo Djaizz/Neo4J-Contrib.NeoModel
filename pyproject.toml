@@ -65,7 +65,7 @@ numpy = ["numpy"]
 pydantic = ["pydantic>=2.0"]
 ontology = ["pyyaml"]
 diagram = ["tomli; python_version < '3.11'"]
-rust-driver-ext = ["neo4j-rust-ext~=6.1.0.0"]
+rust-driver-ext = ["neo4j-rust-ext >= 6.4"]
 
 [build-system]
 requires = ["setuptools>=69"]
