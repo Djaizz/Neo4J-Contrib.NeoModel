@@ -18,7 +18,7 @@ GitHub repo found at <https://github.com/neo4j-contrib/neomodel/>.
 
 [![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=neo4j-contrib_neomodel&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=neo4j-contrib_neomodel)
 [![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=neo4j-contrib_neomodel&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=neo4j-contrib_neomodel)
-[![Documentation Status](https://readthedocs.org/projects/neomodel/badge/?version=latest)](https://neomodel.readthedocs.io/en/latest/?badge=latest)
+[![Documentation](https://github.com/neo4j-contrib/neomodel/actions/workflows/docs.yml/badge.svg?branch=master)](https://neo4j-contrib.github.io/neomodel/)
 
 # Requirements
 
@@ -41,9 +41,20 @@ GitHub repo found at <https://github.com/neo4j-contrib/neomodel/>.
 # Documentation
 
 Available on
-[readthedocs](http://neomodel.readthedocs.org).
+[GitHub Pages](https://neo4j-contrib.github.io/neomodel/).
 
 Also check out DeepWiki : [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/neo4j-contrib/neomodel)
+
+# New in 7.1.0
+
+* **Interactive model diagrams**: `neomodel_generate_diagram` can draw your models as a single HTML page that works offline. See [Schema diagrams](https://neo4j-contrib.github.io/neomodel/diagram.html).
+* **Ontology export**: `neomodel_generate_ontology` exports your models as a Neo4j Ontology Graph Specification document, in JSON or YAML. See [Ontology export](https://neo4j-contrib.github.io/neomodel/ontology.html).
+* **Cypher 25 semantic search**: vector and full-text filters use the Cypher 25 `SEARCH` clause when the server supports it, with no code changes. See [Semantic indexes](https://neo4j-contrib.github.io/neomodel/semantic_indexes.html).
+
+### Breaking changes
+
+* Vector and full-text filters now always return the similarity score as the last element of each result tuple, including when combined with relationship filters.
+* Spatial properties require Shapely 2.0 or later.
 
 # New in 7.0.0
 
@@ -58,7 +69,7 @@ Also check out DeepWiki : [![Ask DeepWiki](https://deepwiki.com/badge.svg)](http
 
 * `RelationshipManager.match()` (and `Traversal.match()`) now returns a `NodeSet`, exposing the full NodeSet API (`get`/`first`/`filter`/`order_by`/...), instead of a `Traversal`.
 * `config.DATABASE_URL` no longer defaults to `bolt://neo4j:foobarbaz@localhost:7687`. A connection must now be configured explicitly, or running a query raises a clear error.
-* See more breaking changes in the [documentation](http://neomodel.readthedocs.org)
+* See more breaking changes in the [documentation](https://neo4j-contrib.github.io/neomodel/)
 
 # Installation
 
@@ -111,13 +122,6 @@ run the test suite: :
 
     $ pip install -r requirements-dev.txt
     $ pytest
-
-The tests in \"test_connection.py\" will fail locally if you don\'t
-specify the following environment variables:
-
-    $ export AURA_TEST_DB_USER=username
-    $ export AURA_TEST_DB_PASSWORD=password
-    $ export AURA_TEST_DB_HOSTNAME=url
 
 If you are running a neo4j database for the first time the test suite
 will set the password to \'test\'. If the database is already populated,
